@@ -353,6 +353,9 @@ function spendEdit(x) {
     btn.disabled = true; btn.textContent = 'กำลังจด…';
     try {
       const r = await spCall({ action: 'expspsave', data: { id: S.id || undefined, d: S.d || undefined, title: S.title, amount: S.amount, date: S.date, category: S.category } });
+      let sent = false;
+      if (r.chat && liff.isInClient()) { try { await liff.sendMessages([{ type: 'text', text: r.chat }]); sent = true; } catch (e) { console.warn(e); } }
+      if (S.d && sent) { toast('จดแล้วน้า'); return setTimeout(closeApp, 600); }
       spendDone(r);
     } catch (e) { toast(e.message || 'จดไม่สำเร็จ ลองอีกทีนะคะ'); btn.disabled = false; btn.textContent = old; }
   }
