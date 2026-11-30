@@ -227,6 +227,105 @@ async function submit(data, btnFoot) {
 function editOf(type) { return D && D.edit && D.edit.type === type ? D.edit : null; }
 function knownIds(list) { return (list || []).filter(id => D.members.some(m => m.id === id)); }
 
+/* ---------- ฟอร์ม: รายจ่ายของฉัน (แชทส่วนตัว ไม่ผูกกลุ่ม) ---------- */
+const TH_M = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+function dayText(d) { return +d === 31 ? 'ทุกสิ้นเดือน' : 'ทุกวันที่ ' + d; }
+function formExpense() { Q.n === '1' && !formExpense.opened ? (formExpense.opened = true, expEdit(null)) : expList(); }
+
+function expList() {
+  const items = D.items || [];
+  const total = items.reduce((s, x) => s + num(x.amount), 0);
+  const ym = String(D.today || '').slice(0, 7).split('-').map(Number);
+  const P = { pd: D.payday === 'end' || ['25', '30'].includes(String(D.payday)) ? String(D.payday) : 'other' };
+  const sel = h('select', { class: 'txt', style: 'height:40px;font-size:14px', 'aria-label': 'วันเงินเดือนออก',
+    onchange: e => savePayday(e.target.value) }, ...Array.from({ length: 31 }, (_, i) => h('option', { value: i + 1 }, 'วันที่ ' + (i + 1))));
+  sel.value = /^\d+$/.test(String(D.payday)) ? D.payday : 25;
+  sel.style.display = P.pd === 'other' ? '' : 'none';
+  refresh = () => { sel.style.display = P.pd === 'other' ? '' : 'none'; };
+  const pay = optGroup([['25', 'วันที่ 25'], ['30', 'วันที่ 30'], ['end', 'สิ้นเดือน'], ['other', 'วันอื่น']], () => P.pd,
+    v => { P.pd = v; if (v !== 'other') savePayday(v); else savePayday(sel.value); }, 'grid6');
+  pay.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px';
+  async function savePayday(v) {
+    try { await READY_P; const r = await api({ action: 'exppayday', payday: String(v) }); if (!r.ok) throw new Error(r.error);
+      D = r; toast('เจ๊จะสรุปให้ 1 วันก่อนเงินเดือนออก (' + (r.payday === 'end' ? 'สิ้นเดือน' : 'วันที่ ' + r.payday) + ')'); }
+    catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ ลองอีกทีนะคะ'); }
+  }
+  const rows = items.map(x => {
+    const del = h('button', { type: 'button', class: 'ghost', style: 'height:36px;font-size:13px' }, 'ลบ');
+    del.onclick = async () => {
+      if (!del.dataset.sure) { del.dataset.sure = '1'; del.textContent = 'แตะอีกครั้งเพื่อลบ'; del.style.background = '#FDECEA'; return; }
+      del.disabled = true;
+      try { await READY_P; const r = await api({ action: 'expdel', id: x.id }); if (!r.ok) throw new Error(r.error); D = r; toast('ลบ "' + x.title + '" แล้วน้า'); expList(); }
+      catch (e) { toast(e.message || 'ลบไม่สำเร็จ'); del.disabled = false; }
+    };
+    const sub = [dayText(x.day), x.category, x.installments ? 'งวด ' + (x.paidCount + 1) + '/' + x.installments : '', x.estimate ? 'ยอดประมาณ' : ''].filter(Boolean).join(' · ');
+    const acc = x.account ? (x.payTo || 'บัญชี') + ' ' + x.account + (x.accountName ? ' · ' + x.accountName : '') : x.payTo;
+    return h('div', { class: 'item' },
+      h('div', { class: 'top' }, h('b', { style: 'flex:1;min-width:0;font-size:15px' }, x.title), h('b', { style: 'color:var(--red)' }, baht(num(x.amount)))),
+      h('div', { class: 'hint' }, sub), acc ? h('div', { class: 'hint' }, acc) : null,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', style: 'height:36px;font-size:13px', onclick: () => expEdit(x) }, 'แก้'), del));
+  });
+  const foot = footer('+ เพิ่มรายจ่าย', () => expEdit(null));
+  foot.set('รวมต่อเดือน (' + items.length + ' รายการ)', baht(total), true);
+  setApp(header('รายจ่ายของฉัน', ym.length > 1 ? 'เดือน' + TH_M[ym[1] - 1] : 'รายจ่ายประจำ', 'เจ๊เตือนก่อนถึงวันจ่าย 1 วัน พร้อมเลขบัญชี', D.sticker.points),
+    h('div', { class: 'body' },
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'เงินเดือนออกวันไหน'), pay, sel,
+        h('div', { class: 'hint' }, 'เจ๊ส่งสรุปรายจ่ายรอบหน้าให้ 1 วันก่อนเงินเดือนออก')),
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'รายการที่เจ๊จำไว้'),
+        rows.length ? rows : h('div', { class: 'box' }, h('span', { class: 'hint' }, 'ยังไม่มีรายการ กด "+ เพิ่มรายจ่าย" ด้านล่างได้เลย เช่น ค่าเช่า ค่าผ่อน บัตรเครดิต')))),
+    foot);
+}
+
+function expEdit(x) {
+  const S = x ? { id: x.id, title: x.title, amount: x.amount, day: x.day, category: x.category || 'อื่นๆ', payTo: x.payTo || '', account: x.account || '', accountName: x.accountName || '',
+    estimate: !!x.estimate, inst: !!x.installments, installments: x.installments || 10, paidCount: x.paidCount || 0 }
+    : { id: '', title: '', amount: '', day: 1, category: 'บ้าน', payTo: '', account: '', accountName: '', estimate: false, inst: false, installments: 10, paidCount: 0 };
+  const cats = optGroup((D.cats || []).map(c => [c, c]), () => S.category, v => { S.category = v; }, 'grid3');
+  const days = optGroup([[1, '1'], [5, '5'], [10, '10'], [15, '15'], [25, '25'], [31, 'สิ้นเดือน']], () => S.day, v => { S.day = v; sel.value = v; }, 'grid6');
+  days.style.cssText = 'display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px';
+  const sel = h('select', { class: 'txt', style: 'height:40px;font-size:14px', 'aria-label': 'เลือกวันอื่น', onchange: e => { S.day = +e.target.value; days.paint(); refresh(); } },
+    ...Array.from({ length: 31 }, (_, i) => h('option', { value: i + 1 }, i + 1 === 31 ? 'ทุกสิ้นเดือน' : 'วันที่ ' + (i + 1))));
+  sel.value = S.day;
+  const numIn = (label, get, set) => h('label', { class: 'field', style: 'flex:1' }, h('span', { class: 'lbl' }, label),
+    h('input', { class: 'txt', inputmode: 'numeric', value: String(get()), oninput: e => { set(e.target.value.replace(/\D/g, '')); refresh(); } }));
+  const instBox = h('div', { class: 'row' }, numIn('ทั้งหมดกี่งวด', () => S.installments, v => S.installments = v), numIn('จ่ายไปแล้วกี่งวด', () => S.paidCount, v => S.paidCount = v));
+  const est = switchRow('ยอดไม่เท่ากันทุกเดือน', () => S.estimate ? 'ใส่ยอดประมาณไว้ จ่ายจริงแล้วพิมพ์ "เจ๊จ่าย ' + (S.title || 'ค่าไฟ') + ' 1350" แก้ยอดได้' : 'เช่น ค่าไฟ ค่าน้ำ บัตรเครดิต', () => S.estimate, v => S.estimate = v);
+  const inst = switchRow('ผ่อนมีวันจบ', () => S.inst ? 'ครบงวดแล้วเจ๊หยุดเตือนเอง' : 'เช่น ผ่อนโทรศัพท์ 10 งวด', () => S.inst, v => S.inst = v);
+  const foot = footer(x ? 'บันทึกการแก้ไข' : 'บันทึกให้เจ๊จำ', save);
+  refresh = () => {
+    est.refresh(); inst.refresh(); instBox.style.display = S.inst ? '' : 'none';
+    const ok = S.title.trim() && num(S.amount) > 0 && (!S.inst || (+S.installments >= 2 && +S.paidCount < +S.installments));
+    foot.set('ต่อเดือน · ' + dayText(S.day), baht(num(S.amount)), !!ok);
+  };
+  async function save() {
+    const btn = foot.querySelector('.cta'), old = btn.textContent;
+    btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
+    try {
+      await READY_P;
+      const r = await api({ action: 'expsave', data: { id: S.id || undefined, title: S.title, amount: S.amount, day: S.day, category: S.category, payTo: S.payTo, account: S.account,
+        accountName: S.accountName, estimate: S.estimate, installments: S.inst ? +S.installments : 0, paidCount: S.inst ? +S.paidCount : 0 } });
+      if (!r.ok) throw new Error(r.error);
+      D = r; toast('เจ๊จำ "' + r.saved + '" ไว้แล้วน้า'); expList();
+    } catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ ลองอีกทีนะคะ'); btn.disabled = false; btn.textContent = old; }
+  }
+  setApp(header(x ? 'แก้รายจ่าย' : 'เพิ่มรายจ่าย', x ? x.title : 'รายจ่ายประจำ', 'เจ๊เตือนก่อนถึงวันจ่าย 1 วัน', D.sticker.smile),
+    h('div', { class: 'body' },
+      h('button', { type: 'button', class: 'ghost', style: 'height:36px;font-size:13px;width:auto;align-self:flex-start;padding:0 14px', onclick: expList }, '← กลับไปรายการ'),
+      textField('ค่าอะไร', S.title, 'เช่น ค่าเช่าห้อง', v => { S.title = v; refresh(); }),
+      moneyField('ยอดต่อเดือน', S.amount, v => { S.amount = v; refresh(); }),
+      est,
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'จ่ายทุกวันที่'), days, sel),
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'หมวด'), cats),
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'จ่ายให้ (ไม่ใส่ก็ได้)'),
+        h('input', { class: 'txt', value: S.payTo, maxlength: 30, placeholder: 'ธนาคาร หรือ พร้อมเพย์', oninput: e => { S.payTo = e.target.value; } }),
+        h('input', { class: 'txt', value: S.account, inputmode: 'numeric', maxlength: 24, placeholder: 'เลขบัญชี / เบอร์พร้อมเพย์', oninput: e => { S.account = e.target.value; } }),
+        h('input', { class: 'txt', value: S.accountName, maxlength: 40, placeholder: 'ชื่อบัญชี', oninput: e => { S.accountName = e.target.value; } }),
+        h('div', { class: 'hint' }, 'ตอนเตือน เจ๊มีปุ่มคัดลอกเลขบัญชีให้กดไปวางในแอปธนาคารได้เลย')),
+      inst, instBox),
+    foot);
+  refresh();
+}
+
 /* ---------- ฟอร์ม: หารเท่ากัน ---------- */
 let refresh = () => {};
 function formSplit() {
@@ -514,19 +613,20 @@ let touched = false;
 document.addEventListener('input', () => { touched = true; }, true);
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.body,.foot')) touched = true; }, true);
 function cacheKey() { return 'jepe:' + Q.g + ':' + Q.f; }
-function editing() { return !!(Q.e || Q.r); }
+function editing() { return !!(Q.e || Q.r) || Q.f === 'expense'; }
 function loadCache() {
   try { const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); return c && Date.now() - c.at < 7 * 864e5 ? c.d : null; } catch (e) { return null; }
 }
 function saveCache(d) { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), d })); } catch (e) { /* เครื่องไม่ให้เก็บ */ } }
 function validQ() {
+  if (Q.f === 'expense') return /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a);
   return /^(split|items|regular|shared)$/.test(Q.f) && /^C[0-9a-f]{32}$/.test(Q.g) && /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) &&
     (!Q.e || /^[A-Za-z0-9-]{4,40}$/.test(Q.e)) && (!Q.r || /^[A-Za-z0-9-]{4,40}$/.test(Q.r));
 }
-function render() { touched = false; ({ split: formSplit, items: formItems, regular: formRegular, shared: formShared })[Q.f](); }
+function render() { touched = false; ({ split: formSplit, items: formItems, regular: formRegular, shared: formShared, expense: formExpense })[Q.f](); }
 async function main() {
   const first = readParams();
-  ['f', 'g', 's', 'a', 'e', 'r'].forEach(k => Q[k] = first[k] || '');
+  ['f', 'g', 's', 'a', 'e', 'r', 'n'].forEach(k => Q[k] = first[k] || '');
   const cached = validQ() && !editing() ? loadCache() : null; // แก้บิล: ต้องใช้ข้อมูลสดจากเจ๊เท่านั้น
   if (cached) { D = cached; render(); }
   const liffId = /^\d{6,}-\w{4,}$/.test(first.l || '') ? first.l : LIFF_ID;
@@ -535,7 +635,7 @@ async function main() {
   } catch (e) { return fail('LINE เปิดฟอร์มไม่สำเร็จ ลองปิดแล้วกดเมนูใหม่อีกทีนะคะ'); }
   if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
   const p = Object.assign({}, first, readParams());
-  ['f', 'g', 's', 'a', 'e', 'r'].forEach(k => Q[k] = p[k] || '');
+  ['f', 'g', 's', 'a', 'e', 'r', 'n'].forEach(k => Q[k] = p[k] || '');
   if (!validQ()) return fail('เปิดฟอร์มจากปุ่มเมนูในกลุ่มนะคะ (พิมพ์ "เจ๊" ในกลุ่ม)');
   ID_TOKEN = liff.getIDToken() || '';
   if (!ID_TOKEN) return fail('ฟอร์มยังไม่ได้รับสิทธิ์ยืนยันตัวตน ลองปิดแล้วเปิดใหม่นะคะ');
