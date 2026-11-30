@@ -271,14 +271,14 @@ function expList() {
       h('div', { class: 'hint' }, sub), acc ? h('div', { class: 'hint' }, acc) : null,
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', style: 'height:36px;font-size:13px', onclick: () => expEdit(x) }, 'แก้'), del));
   });
-  const foot = footer('+ เพิ่มรายจ่าย', () => expEdit(null));
+  const foot = footer('+ เพิ่มรายการประจำ', () => expEdit(null));
   foot.set('รวมต่อเดือน (' + items.length + ' รายการ)', baht(total), true);
   setApp(header('รายจ่ายของฉัน', ym.length > 1 ? 'เดือน' + TH_M[ym[1] - 1] : 'รายจ่ายประจำ', 'เจ๊เตือนก่อนถึงวันจ่าย 1 วัน พร้อมเลขบัญชี', D.sticker.points),
     h('div', { class: 'body' },
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'เงินเดือนออกวันไหน'), pay, sel,
         h('div', { class: 'hint' }, 'เจ๊ส่งสรุปรายจ่ายรอบหน้าให้ 1 วันก่อนเงินเดือนออก')),
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'รายการที่เจ๊จำไว้'),
-        rows.length ? rows : h('div', { class: 'box' }, h('span', { class: 'hint' }, 'ยังไม่มีรายการ กด "+ เพิ่มรายจ่าย" ด้านล่างได้เลย เช่น ค่าเช่า ค่าผ่อน บัตรเครดิต')))),
+        rows.length ? rows : h('div', { class: 'box' }, h('span', { class: 'hint' }, 'ยังไม่มีรายการ กด "+ เพิ่มรายการประจำ" ด้านล่างได้เลย เช่น ค่าเช่า ค่าผ่อน บัตรเครดิต')))),
     foot);
 }
 
@@ -314,7 +314,7 @@ function expEdit(x) {
       D = r; toast('เจ๊จำ "' + r.saved + '" ไว้แล้วน้า'); expList();
     } catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ ลองอีกทีนะคะ'); btn.disabled = false; btn.textContent = old; }
   }
-  setApp(header(x ? 'แก้รายจ่าย' : 'เพิ่มรายจ่าย', x ? x.title : 'รายจ่ายประจำ', 'เจ๊เตือนก่อนถึงวันจ่าย 1 วัน', D.sticker.smile),
+  setApp(header(x ? 'แก้รายจ่าย' : 'เพิ่มรายการประจำ', x ? x.title : 'รายจ่ายประจำ', 'เจ๊เตือนก่อนถึงวันจ่าย 1 วัน', D.sticker.smile),
     h('div', { class: 'body' },
       h('button', { type: 'button', class: 'ghost', style: 'height:36px;font-size:13px;width:auto;align-self:flex-start;padding:0 14px', onclick: expList }, '← กลับไปรายการ'),
       textField('ค่าอะไร', S.title, 'เช่น ค่าเช่าห้อง', v => { S.title = v; refresh(); }),
