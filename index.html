@@ -192,7 +192,7 @@ function payWarn() {
   if (D.hasPayment) return null;
   return h('div', { class: 'warn' },
     h('b', {}, 'ตั้งช่องทางรับเงินก่อนนะคะ'),
-    h('span', {}, 'ทักเจ๊ส่วนตัว แล้วพิมพ์ "เจ๊พร้อมเพย์ 08xxxxxxxx" หรือส่งรูป QR ให้เจ๊ จากนั้นเปิดฟอร์มนี้ใหม่'),
+    h('span', {}, 'ทักเจ๊ส่วนตัว แล้วพิมพ์ "เจ๊พร้อมเพย์ 08xxxxxxxx" จากนั้นเปิดฟอร์มนี้ใหม่'),
     h('button', { type: 'button', class: 'ghost', onclick: () => liff.openWindow({ url: 'https://line.me/R/ti/p/' + encodeURIComponent(D.botId), external: false }) }, 'ทักเจ๊ส่วนตัว'));
 }
 function footer(btnLabel, onsubmit) {
@@ -344,15 +344,20 @@ function spendEdit(x) {
   const src = x || dr;
   const S = src ? { id: x ? x.id : '', d: dr ? dr.id : '', title: src.title, amount: src.amount, date: src.date, category: src.category || 'อื่นๆ' }
     : { id: '', d: '', title: '', amount: '', date: D.today, category: 'กิน' };
-  const cats = optGroup((D.spCats || []).map(c => [c, c]), () => S.category, v => { S.category = v; }, 'wrap');
+  S.newCat = '';
+  const catList = (D.spCats || []).slice();
+  if (S.category && catList.indexOf(S.category) < 0) catList.push(S.category);
+  const newBox = h('div', { style: 'display:none' }, textField('ชื่อหมวดใหม่', '', 'เช่น ค่าขนมลูก', v => { S.newCat = v.slice(0, 20); refresh(); }));
+  const cats = optGroup(catList.map(c => [c, c]).concat([['__new', '+ หมวดใหม่']]), () => S.category, v => { S.category = v; newBox.style.display = v === '__new' ? '' : 'none'; }, 'wrap');
+  const catOf = () => S.category === '__new' ? S.newCat.trim() : S.category;
   const date = h('input', { class: 'txt', type: 'date', value: S.date, max: D.today, 'aria-label': 'วันที่จ่าย', onchange: e => { S.date = e.target.value; refresh(); } });
   const foot = footer(x ? 'บันทึกการแก้ไข' : dr ? 'จดสลิปนี้' : 'จดเลย', save);
-  refresh = () => { foot.set(S.category + ' · ' + (S.date ? shortDate(S.date) : ''), baht(num(S.amount)), !!(S.title.trim() && num(S.amount) > 0 && S.date)); };
+  refresh = () => { foot.set((catOf() || 'หมวดใหม่') + ' · ' + (S.date ? shortDate(S.date) : ''), baht(num(S.amount)), !!(S.title.trim() && num(S.amount) > 0 && S.date && catOf())); };
   async function save() {
     const btn = foot.querySelector('.cta'), old = btn.textContent;
     btn.disabled = true; btn.textContent = 'กำลังจด…';
     try {
-      const r = await spCall({ action: 'expspsave', data: { id: S.id || undefined, d: S.d || undefined, title: S.title, amount: S.amount, date: S.date, category: S.category } });
+      const r = await spCall({ action: 'expspsave', data: { id: S.id || undefined, d: S.d || undefined, title: S.title, amount: S.amount, date: S.date, category: catOf(), newCat: S.category === '__new' || undefined } });
       let sent = false;
       if (r.chat && liff.isInClient()) { try { await liff.sendMessages([{ type: 'text', text: r.chat }]); sent = true; } catch (e) { console.warn(e); } }
       if (S.d && sent) { toast('จดแล้วน้า'); return setTimeout(closeApp, 600); }
@@ -378,7 +383,7 @@ function spendEdit(x) {
       moneyField('ยอดเงิน', S.amount, v => { S.amount = v; refresh(); }),
       textField(dr ? 'จ่ายให้ / รายการ' : 'ค่าอะไร', S.title, 'เช่น ข้าวมันไก่', v => { S.title = v; refresh(); }),
       h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'วันที่'), date),
-      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'หมวด'), cats),
+      h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, 'หมวด'), cats, newBox),
       del,
       !x ? h('div', { class: 'hint' }, 'จดเร็วกว่านี้: พิมพ์ในแชทเจ๊ว่า "ข้าว 60" หรือส่งรูปสลิปมาได้เลย') : null),
     foot);
@@ -443,7 +448,7 @@ function budgetEdit() {
     try { await spCall({ action: 'expspbudget', budgets: B }); toast('บันทึกงบแล้วน้า ใช้ถึง 80% เจ๊เตือน'); spendList(); }
     catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ'); btn.disabled = false; btn.textContent = 'บันทึกงบ'; }
   }
-  const rows = (D.budgets || []).map(b => h('div', { class: 'item', style: 'flex-direction:row;align-items:center' },
+  const rows = (D.budgets || []).filter(b => !b.gone).map(b => h('div', { class: 'item', style: 'flex-direction:row;align-items:center' },
     h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, b.cat), h('span', { class: 'hint' }, 'เดือนนี้ใช้ไป ' + baht(num(b.used)))),
     h('input', { class: 'txt', style: 'width:120px;height:40px;text-align:right', inputmode: 'decimal', value: b.budget, placeholder: 'ไม่ตั้ง', 'aria-label': 'งบหมวด' + b.cat,
       oninput: e => { B[b.cat] = e.target.value.replace(/[^\d.,]/g, ''); refresh(); } })));
