@@ -233,6 +233,11 @@ const TH_M = ['มกราคม', 'กุมภาพันธ์', 'มีน
 function dayText(d) { return +d === 31 ? 'ทุกสิ้นเดือน' : 'ทุกวันที่ ' + d; }
 function formExpense() {
   if (Q.v === 'spend' && !formExpense.opened) { formExpense.opened = true; return spendEdit(null); }
+  if (Q.v === 'spends' && Q.i && !formExpense.opened) { // ปุ่ม "แก้ไข / ลบ" จากการ์ดในแชท: เปิดรายการนั้นเลย
+    formExpense.opened = true;
+    const x = (D.spends || []).find(s => s.id === Q.i);
+    if (x) return spendEdit(x);
+  }
   if (Q.v === 'spends') return spendList();
   if (Q.v === 'budget' && !formExpense.opened) { formExpense.opened = true; return budgetEdit(); }
   Q.n === '1' && !formExpense.opened ? (formExpense.opened = true, expEdit(null)) : expList();
@@ -430,7 +435,7 @@ function spendList() {
   setApp(header('ใช้จ่ายของฉัน', ymLabel(D.ym), 'แยกตามหมวด รวมรายจ่ายประจำที่จ่ายแล้ว', D.sticker.points),
     h('div', { class: 'body' }, pill,
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, h('span', {}, 'แยกตามหมวด'),
-        h('button', { type: 'button', style: 'border:0;background:none;font-size:13px;font-weight:600;color:var(--red);padding:6px 0', onclick: budgetEdit }, 'ตั้งงบ ›')), catBox,
+        h('button', { type: 'button', style: 'border:0;background:none;font-size:13px;font-weight:600;color:var(--red);padding:6px 0', onclick: budgetEdit }, 'หมวดและงบ ›')), catBox,
         D.fixed ? h('div', { class: 'hint' }, 'รวมรายจ่ายประจำที่กดจ่ายแล้ว ' + D.fixed + ' รายการ') : null),
       h('div', { class: 'field', style: 'gap:12px' }, h('div', { class: 'lbl' }, 'รายการที่จด (' + list.length + ')'),
         groups.length ? groups : h('span', { class: 'hint' }, 'ยังไม่มีรายการ'))),
@@ -440,6 +445,7 @@ function spendList() {
 function budgetEdit() {
   const B = {};
   (D.budgets || []).forEach(b => { B[b.cat] = b.budget; });
+  const mine = new Set(D.spCustom || []);
   const sum = () => Object.values(B).reduce((s, v) => s + num(v), 0);
   const foot = footer('บันทึกงบ', save);
   refresh = () => foot.set('งบรวมต่อเดือน', baht(sum()), true);
@@ -448,12 +454,40 @@ function budgetEdit() {
     try { await spCall({ action: 'expspbudget', budgets: B }); toast('บันทึกงบแล้วน้า ใช้ถึง 80% เจ๊เตือน'); spendList(); }
     catch (e) { toast(e.message || 'บันทึกไม่สำเร็จ'); btn.disabled = false; btn.textContent = 'บันทึกงบ'; }
   }
-  const rows = (D.budgets || []).filter(b => !b.gone).map(b => h('div', { class: 'item', style: 'flex-direction:row;align-items:center' },
-    h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, b.cat), h('span', { class: 'hint' }, 'เดือนนี้ใช้ไป ' + baht(num(b.used)))),
-    h('input', { class: 'txt', style: 'width:120px;height:40px;text-align:right', inputmode: 'decimal', value: b.budget, placeholder: 'ไม่ตั้ง', 'aria-label': 'งบหมวด' + b.cat,
-      oninput: e => { B[b.cat] = e.target.value.replace(/[^\d.,]/g, ''); refresh(); } })));
-  setApp(header('ตั้งงบรายหมวด', 'ต่อเดือน', 'ใช้ถึง 80% เจ๊เตือน เกินงบเจ๊บอก', D.sticker.smile),
+  async function addCat() {
+    const name = addInput.value.trim();
+    if (!name) { addErr.textContent = 'พิมพ์ชื่อหมวดก่อนน้า'; return; }
+    addBtn.disabled = true;
+    try { const r = await spCall({ action: 'expspcatadd', name, budgets: B }); toast(r.catExisted ? 'มีหมวด ' + r.catAdded + ' อยู่แล้วน้า' : 'เพิ่มหมวด ' + r.catAdded + ' แล้วน้า'); keep(); }
+    catch (e) { addErr.textContent = e.message || 'เพิ่มไม่สำเร็จ'; addBtn.disabled = false; }
+  }
+  async function delCat(name, el) {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'แตะอีกครั้งเพื่อลบ'; el.style.background = '#FDECEA'; return; }
+    el.disabled = true;
+    try { await spCall({ action: 'expspcatdel', name }); toast('ลบหมวด ' + name + ' แล้วน้า รายการเก่ายังอยู่'); keep(); }
+    catch (e) { toast(e.message || 'ลบไม่สำเร็จ'); el.disabled = false; }
+  }
+  function keep() { // เพิ่ม/ลบหมวดแล้ว วาดหน้าใหม่ แต่งบที่พิมพ์ค้างไว้ยังอยู่
+    const typed = Object.assign({}, B);
+    (D.budgets || []).forEach(b => { if (b.cat in typed) b.budget = typed[b.cat]; });
+    budgetEdit();
+  }
+  const addErr = h('span', { style: 'font-size:12px;color:var(--red)' });
+  const addInput = h('input', { class: 'txt', style: 'flex:1;height:40px', maxlength: 20, placeholder: 'เช่น ค่าขนมลูก', 'aria-label': 'ชื่อหมวดใหม่', oninput: () => { addErr.textContent = ''; } });
+  const addBtn = h('button', { type: 'button', class: 'ghost', style: 'width:auto;height:40px;padding:0 16px', onclick: addCat }, '+ เพิ่ม');
+  const rows = (D.budgets || []).filter(b => !b.gone).map(b => {
+    const del = mine.has(b.cat) ? h('button', { type: 'button', class: 'ghost', style: 'width:auto;height:30px;padding:0 10px;font-size:12px;margin-top:4px;align-self:flex-start' }, 'ลบหมวด') : null;
+    if (del) del.onclick = () => delCat(b.cat, del);
+    return h('div', { class: 'item', style: 'flex-direction:row;align-items:center' },
+      h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, b.cat + (mine.has(b.cat) ? ' · เพิ่มเอง' : '')),
+        h('span', { class: 'hint' }, 'เดือนนี้ใช้ไป ' + baht(num(b.used))), del),
+      h('input', { class: 'txt', style: 'width:120px;height:40px;text-align:right', inputmode: 'decimal', value: b.budget, placeholder: 'ไม่ตั้งงบ', 'aria-label': 'งบหมวด' + b.cat,
+        oninput: e => { B[b.cat] = e.target.value.replace(/[^\d.,]/g, ''); refresh(); } }));
+  });
+  setApp(header('หมวดและงบ', 'ต่อเดือน', 'เพิ่ม/ลบหมวดได้ที่นี่ ตั้งงบแล้วใช้ถึง 80% เจ๊เตือน', D.sticker.smile),
     h('div', { class: 'body' }, backBtn('← กลับไปรายการ', spendList),
+      h('div', { class: 'field', style: 'gap:6px' }, h('div', { class: 'lbl' }, 'เพิ่มหมวดใหม่'),
+        h('div', { style: 'display:flex;gap:8px' }, addInput, addBtn), addErr),
       h('div', { class: 'hint' }, 'หมวดไหนไม่อยากตั้งงบ เว้นว่างไว้ได้เลย'), ...rows),
     foot);
   refresh();
@@ -752,14 +786,14 @@ function loadCache() {
 }
 function saveCache(d) { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), d })); } catch (e) { /* เครื่องไม่ให้เก็บ */ } }
 function validQ() {
-  if (Q.f === 'expense') return /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) && /^(|spend|spends|budget)$/.test(Q.v) && /^([0-9a-f]{10})?$/.test(Q.d);
+  if (Q.f === 'expense') return /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) && /^(|spend|spends|budget)$/.test(Q.v) && /^([0-9a-f]{10})?$/.test(Q.d) && /^([0-9a-f]{8})?$/.test(Q.i);
   return /^(split|items|regular|shared)$/.test(Q.f) && /^C[0-9a-f]{32}$/.test(Q.g) && /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) &&
     (!Q.e || /^[A-Za-z0-9-]{4,40}$/.test(Q.e)) && (!Q.r || /^[A-Za-z0-9-]{4,40}$/.test(Q.r));
 }
 function render() { touched = false; ({ split: formSplit, items: formItems, regular: formRegular, shared: formShared, expense: formExpense })[Q.f](); }
 async function main() {
   const first = readParams();
-  ['f', 'g', 's', 'a', 'e', 'r', 'n', 'v', 'd'].forEach(k => Q[k] = first[k] || '');
+  ['f', 'g', 's', 'a', 'e', 'r', 'n', 'v', 'd', 'i'].forEach(k => Q[k] = first[k] || '');
   const cached = validQ() && !editing() ? loadCache() : null; // แก้บิล: ต้องใช้ข้อมูลสดจากเจ๊เท่านั้น
   if (cached) { D = cached; render(); }
   const liffId = /^\d{6,}-\w{4,}$/.test(first.l || '') ? first.l : LIFF_ID;
@@ -768,7 +802,7 @@ async function main() {
   } catch (e) { return fail('LINE เปิดฟอร์มไม่สำเร็จ ลองปิดแล้วกดเมนูใหม่อีกทีนะคะ'); }
   if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
   const p = Object.assign({}, first, readParams());
-  ['f', 'g', 's', 'a', 'e', 'r', 'n', 'v', 'd'].forEach(k => Q[k] = p[k] || '');
+  ['f', 'g', 's', 'a', 'e', 'r', 'n', 'v', 'd', 'i'].forEach(k => Q[k] = p[k] || '');
   if (!validQ()) return fail('เปิดฟอร์มจากปุ่มเมนูในกลุ่มนะคะ (พิมพ์ "เจ๊" ในกลุ่ม)');
   ID_TOKEN = liff.getIDToken() || '';
   if (!ID_TOKEN) return fail('ฟอร์มยังไม่ได้รับสิทธิ์ยืนยันตัวตน ลองปิดแล้วเปิดใหม่นะคะ');
