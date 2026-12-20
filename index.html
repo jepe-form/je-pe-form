@@ -805,36 +805,45 @@ function formShared() {
 }
 
 /* ---------- ฟอร์ม: นำเข้าสลิปจากอัลบั้ม (เลือกหลายใบ เจ๊อ่านทีละ 4 ใบพร้อมกัน) ---------- */
-const IMP_MAX = 30, IMP_PAR = 4;
+const IMP_MAX = 30, IMP_PAR = 6;
 function impThumb(x, extra) {
   return h('span', { class: 'imth' + (x.pdf ? ' pdf' : '') }, x.url ? h('img', { src: x.url, alt: '' }) : h('b', {}, 'PDF'), extra || null);
 }
 function slipImport() {
   const files = [];
-  const input = h('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', multiple: true, style: 'display:none', onchange: e => { add(e.target.files); e.target.value = ''; } });
+  let picking = false;
+  const input = h('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', multiple: true, style: 'display:none', onchange: e => { picking = false; add(e.target.files); e.target.value = ''; } });
+  input.addEventListener('cancel', () => { picking = false; paint(); });
   const grid = h('div', { class: 'imgrid' }), count = h('span', {});
   const foot = footer('ให้เจ๊จดเลย', () => slipImportRun(files));
   function add(list) {
+    let full = false, odd = 0, big = 0;
     for (const f of Array.from(list || [])) {
-      if (files.length >= IMP_MAX) { toast('ทีละไม่เกิน ' + IMP_MAX + ' ใบน้า ที่เหลือค่อยเลือกรอบหน้า'); break; }
-      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-      if (!pdf && !/^image\//.test(f.type)) continue;
-      if (f.size > 10 * 1048576) { toast('ไฟล์ใหญ่เกิน 10MB ข้ามไปน้า'); continue; }
+      if (files.length >= IMP_MAX) { full = true; break; }
+      const ext = ((f.name || '').match(/\.([a-z0-9]+)$/i) || [])[1] || '';
+      const pdf = f.type === 'application/pdf' || /^pdf$/i.test(ext);
+      // iPhone บางรุ่นส่งรูปมาแบบไม่บอกชนิดไฟล์ — ดูจากนามสกุลแทน ไม่ทิ้งเงียบๆ
+      const img = /^image\//.test(f.type) || /^(jpe?g|png|heic|heif|webp|gif|bmp)$/i.test(ext) || (!pdf && !/^(text|video|audio|application\/(zip|json|vnd))/.test(f.type));
+      if (!pdf && !img) { odd++; continue; }
+      if (f.size > (pdf ? 10 : 30) * 1048576) { big++; continue; }
       if (files.some(x => x.f.name === f.name && x.f.size === f.size && x.f.lastModified === f.lastModified)) continue;
       files.push({ f, pdf, url: pdf ? '' : URL.createObjectURL(f) });
     }
     paint();
+    const why = [full ? 'ทีละไม่เกิน ' + IMP_MAX + ' ใบ' : '', big ? 'ไฟล์ใหญ่เกิน ' + big + ' ใบ' : '', odd ? 'ไม่ใช่รูป/PDF ' + odd + ' ไฟล์' : ''].filter(Boolean);
+    if (why.length) toast('ข้ามไปบางใบน้า: ' + why.join(', '));
   }
   function paint() {
     grid.replaceChildren(...files.map((x, i) => h('button', { type: 'button', class: 'imcell', 'aria-label': 'เอาใบที่ ' + (i + 1) + ' ออก',
       onclick: () => { files.splice(i, 1); paint(); } }, impThumb(x, h('i', {}, '✕')))));
-    count.textContent = files.length ? 'เลือกแล้ว ' + files.length + ' ใบ' : 'ยังไม่ได้เลือก';
+    count.textContent = picking ? '⏳ เจ๊กำลังดึงรูปจากอัลบั้ม… เลือกเยอะอาจรอนิดนึงน้า' : files.length ? 'เลือกแล้ว ' + files.length + ' ใบ' : 'ยังไม่ได้เลือก';
+    count.style.color = picking ? 'var(--red)' : '';
     foot.set(files.length ? 'ใช้เวลาประมาณ ' + impEta(files.length) : 'เลือกได้สูงสุด ' + IMP_MAX + ' ใบต่อครั้ง', '', files.length > 0, files.length ? 'ให้เจ๊จดเลย (' + files.length + ' ใบ)' : 'ให้เจ๊จดเลย');
   }
   setApp(header(ME('รายจ่ายของฉัน'), FAM() ? 'อัปโหลดหลายใบ' : 'นำเข้าสลิปจากอัลบั้ม', FAM() ? 'สลิปที่คุณจ่ายให้บ้าน เจ๊จดว่าคุณเป็นคนจ่าย' : 'เลือกทีละหลายใบ เจ๊จดให้ทีเดียวจบ', D.sticker.smile),
     h('div', { class: 'body' },
       backBtn('← กลับไปรายการ', impToMonth), input,
-      h('button', { type: 'button', class: 'impick', onclick: () => input.click() },
+      h('button', { type: 'button', class: 'impick', onclick: () => { picking = true; paint(); input.click(); setTimeout(() => { if (picking) { picking = false; paint(); } }, 90000); } },
         h('b', {}, '+ เลือกสลิปจากอัลบั้ม'), h('span', { class: 'hint' }, 'รูป หรือ PDF (เช่น K BIZ) สูงสุด ' + IMP_MAX + ' ใบต่อครั้ง')),
       h('div', { class: 'lbl' }, count, h('small', {}, 'แตะรูปเพื่อเอาออก')), grid,
       h('div', { class: 'box', style: 'font-size:13px;line-height:1.55' },
