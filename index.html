@@ -472,7 +472,7 @@ function spendList() {
   foot.set('รวม' + (P.m === 'this' ? 'เดือนนี้' : 'เดือนก่อน'), baht(total), true);
   setApp(header(FAM() ? 'บัญชีบ้าน' : 'ใช้จ่ายของฉัน', ymLabel(D.ym), 'แยกตามหมวด รวมรายจ่ายประจำที่จ่ายแล้ว', D.sticker.points),
     h('div', { class: 'body' }, pill,
-      FAM() ? null : h('button', { type: 'button', class: 'impbtn', onclick: slipImport }, '📥 นำเข้าสลิปจากอัลบั้ม (ทีละหลายใบ)'),
+      h('button', { type: 'button', class: 'impbtn', onclick: slipImport }, FAM() ? '📥 อัปโหลดหลายใบ (สลิปของบ้าน)' : '📥 นำเข้าสลิปจากอัลบั้ม (ทีละหลายใบ)'),
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, h('span', {}, 'แยกตามหมวด'),
         h('button', { type: 'button', style: 'border:0;background:none;font-size:13px;font-weight:600;color:var(--red);padding:6px 0', onclick: budgetEdit }, 'หมวดและงบ ›')), catBox,
         D.fixed ? h('div', { class: 'hint' }, 'รวมรายจ่ายประจำที่กดจ่ายแล้ว ' + D.fixed + ' รายการ') : null),
@@ -831,7 +831,7 @@ function slipImport() {
     count.textContent = files.length ? 'เลือกแล้ว ' + files.length + ' ใบ' : 'ยังไม่ได้เลือก';
     foot.set(files.length ? 'ใช้เวลาประมาณ ' + impEta(files.length) : 'เลือกได้สูงสุด ' + IMP_MAX + ' ใบต่อครั้ง', '', files.length > 0, files.length ? 'ให้เจ๊จดเลย (' + files.length + ' ใบ)' : 'ให้เจ๊จดเลย');
   }
-  setApp(header('รายจ่ายของฉัน', 'นำเข้าสลิปจากอัลบั้ม', 'เลือกทีละหลายใบ เจ๊จดให้ทีเดียวจบ', D.sticker.smile),
+  setApp(header(ME('รายจ่ายของฉัน'), FAM() ? 'อัปโหลดหลายใบ' : 'นำเข้าสลิปจากอัลบั้ม', FAM() ? 'สลิปที่คุณจ่ายให้บ้าน เจ๊จดว่าคุณเป็นคนจ่าย' : 'เลือกทีละหลายใบ เจ๊จดให้ทีเดียวจบ', D.sticker.smile),
     h('div', { class: 'body' },
       backBtn('← กลับไปรายการ', impToMonth), input,
       h('button', { type: 'button', class: 'impick', onclick: () => input.click() },
@@ -889,7 +889,7 @@ async function slipImportRun(files) {
     }));
   }
   setApp(h('div', { class: 'imstick' }, h('b', {}, '⚠️ อย่าเพิ่งปิดหน้านี้นะคะ'), h('span', {}, 'เจ๊กำลังอ่านสลิปอยู่ ปิดตอนนี้ ใบที่ยังไม่อ่านจะไม่ถูกจด')),
-    header('รายจ่ายของฉัน', 'เจ๊กำลังจดอยู่น้า', 'อ่านพร้อมกันทีละ ' + IMP_PAR + ' ใบ รอแป๊บเดียว', D.sticker.smile),
+    header(ME('รายจ่ายของฉัน'), 'เจ๊กำลังจดอยู่น้า', 'อ่านพร้อมกันทีละ ' + IMP_PAR + ' ใบ รอแป๊บเดียว', D.sticker.smile),
     h('div', { class: 'body' },
       h('div', { class: 'box' }, h('div', { class: 'r' }, h('b', { style: 'font-size:15px' }, top), h('b', { style: 'color:var(--red);font-size:13px' }, left)),
         h('div', { class: 'imbar' }, bar)),
