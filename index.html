@@ -779,8 +779,8 @@ let READY; const READY_P = new Promise(r => { READY = r; });
 let touched = false;
 document.addEventListener('input', () => { touched = true; }, true);
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.body,.foot')) touched = true; }, true);
-function cacheKey() { return 'jepe:' + Q.g + ':' + Q.f; }
-function editing() { return !!(Q.e || Q.r) || Q.f === 'expense'; }
+function cacheKey() { return 'jepe:' + Q.g + ':' + Q.f + (Q.f === 'expense' ? ':' + Q.s + ':' + Q.v : ''); }
+function editing() { return !!(Q.e || Q.r) || (Q.f === 'expense' && !!(Q.d || Q.i)); } // รายจ่าย: เปิดจากสลิป/แก้รายการ ต้องใช้ข้อมูลสด
 function loadCache() {
   try { const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null'); return c && Date.now() - c.at < 7 * 864e5 ? c.d : null; } catch (e) { return null; }
 }
@@ -795,6 +795,7 @@ async function main() {
   const first = readParams();
   ['f', 'g', 's', 'a', 'e', 'r', 'n', 'v', 'd', 'i'].forEach(k => Q[k] = first[k] || '');
   const cached = validQ() && !editing() ? loadCache() : null; // แก้บิล: ต้องใช้ข้อมูลสดจากเจ๊เท่านั้น
+  if (cached && Q.f === 'expense') { try { cached.today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date()); } catch (e) { /* ใช้วันที่ที่จำไว้ */ } }
   if (cached) { D = cached; render(); }
   const liffId = /^\d{6,}-\w{4,}$/.test(first.l || '') ? first.l : LIFF_ID;
   try {
@@ -819,7 +820,7 @@ async function main() {
   if (!editing()) saveCache(r);
   const changed = !cached || JSON.stringify(cached) !== JSON.stringify(r);
   D = r;
-  if (!cached || (changed && !touched)) render();
+  if (!cached || (changed && !touched)) { formExpense.opened = false; render(); } // รายจ่าย: เปิดหน้าเดิมซ้ำด้วยข้อมูลสด
 }
 main();
 </script>
