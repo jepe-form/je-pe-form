@@ -82,6 +82,41 @@ input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(120px + env(safe-area-inset-bottom));background:#333;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:9}
 .toast.show{opacity:1;transform:none}
 .hide{display:none!important}
+/* นำเข้าสลิปจากอัลบั้ม */
+.impbtn{border:1.5px dashed var(--red);background:#fff;color:var(--red);border-radius:12px;height:44px;font-size:14px;font-weight:700;width:100%}
+.impick{border:2px dashed #E8A99F;background:#fff;border-radius:14px;padding:18px 12px;display:flex;flex-direction:column;gap:4px;align-items:center;width:100%}
+.impick b{color:var(--red);font-size:16px}
+.imgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.imcell{border:0;background:none;padding:0}
+.imth{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#F3F3F3;border:1px solid var(--line);position:relative}
+.imth img{width:100%;height:100%;object-fit:cover;object-position:top}
+.imth.pdf{background:#FDECEA}.imth.pdf b{color:var(--red);font-size:12px}
+.imth i{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:11px;background:rgba(0,0,0,.55);color:#fff;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center}
+.imwarn{background:#FFF4D6;border:1px solid #F3D27A;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.imwarn b{font-size:14px}
+.imstick{position:sticky;top:0;z-index:5;background:#B71C1C;color:#fff;padding:10px 16px;display:flex;flex-direction:column;gap:1px;font-size:12.5px;animation:impulse 1.6s ease-in-out infinite}
+.imstick b{font-size:15px}
+@keyframes impulse{50%{background:#E53935}}
+.imbar{height:10px;border-radius:5px;background:#F3E5DE;overflow:hidden;margin-top:6px}.imbar i{display:block;height:100%;width:0;background:var(--red);border-radius:5px;transition:width .4s}
+.imlist{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.imrow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.imrow:last-child{border-bottom:0}
+.imrow .imth{width:34px;flex-shrink:0;border-radius:6px}
+.imrow .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.imrow .tx b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imrow .rt{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.imst{font-size:12px;font-weight:600;white-space:nowrap;color:var(--gray)}
+.imst.ok{color:var(--green)}.imst.dup{color:#B07A00}.imst.bad{color:var(--red)}.imst.wait{color:#BDBDBD}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid #F3C9C2;border-top-color:var(--red);border-radius:50%;vertical-align:-1px;animation:imspin .8s linear infinite}
+@keyframes imspin{to{transform:rotate(360deg)}}
+.imchip{border:0;border-radius:12px;background:#FDECEA;color:var(--red);font-size:12px;font-weight:600;padding:4px 10px;white-space:nowrap}
+.imstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.imstats div{background:#fff;border:1px solid var(--line);border-radius:12px;text-align:center;padding:8px 4px;display:flex;flex-direction:column}
+.imstats b{font-size:22px}.imstats span{font-size:12px;color:var(--gray)}
+.imbad{display:flex;align-items:center;gap:10px;background:#FDECEA;border-radius:12px;padding:8px 12px;font-size:13px}
+.imbad .imth{width:30px;flex-shrink:0}
+.imhero{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.imhero img{width:96px;height:96px;object-fit:contain}.imhero b{font-size:19px}
 </style>
 </head>
 <body>
@@ -240,6 +275,7 @@ function formExpense() {
   }
   if (Q.v === 'spends') return spendList();
   if (Q.v === 'budget' && !formExpense.opened) { formExpense.opened = true; return budgetEdit(); }
+  if (Q.v === 'import' && !formExpense.opened) { formExpense.opened = true; return slipImport(); }
   Q.n === '1' && !formExpense.opened ? (formExpense.opened = true, expEdit(null)) : expList();
 }
 
@@ -434,6 +470,7 @@ function spendList() {
   foot.set('รวม' + (P.m === 'this' ? 'เดือนนี้' : 'เดือนก่อน'), baht(total), true);
   setApp(header('ใช้จ่ายของฉัน', ymLabel(D.ym), 'แยกตามหมวด รวมรายจ่ายประจำที่จ่ายแล้ว', D.sticker.points),
     h('div', { class: 'body' }, pill,
+      h('button', { type: 'button', class: 'impbtn', onclick: slipImport }, '📥 นำเข้าสลิปจากอัลบั้ม (ทีละหลายใบ)'),
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, h('span', {}, 'แยกตามหมวด'),
         h('button', { type: 'button', style: 'border:0;background:none;font-size:13px;font-weight:600;color:var(--red);padding:6px 0', onclick: budgetEdit }, 'หมวดและงบ ›')), catBox,
         D.fixed ? h('div', { class: 'hint' }, 'รวมรายจ่ายประจำที่กดจ่ายแล้ว ' + D.fixed + ' รายการ') : null),
@@ -765,6 +802,164 @@ function formShared() {
   paintPane();
 }
 
+/* ---------- ฟอร์ม: นำเข้าสลิปจากอัลบั้ม (เลือกหลายใบ เจ๊อ่านทีละ 4 ใบพร้อมกัน) ---------- */
+const IMP_MAX = 30, IMP_PAR = 4;
+function impThumb(x, extra) {
+  return h('span', { class: 'imth' + (x.pdf ? ' pdf' : '') }, x.url ? h('img', { src: x.url, alt: '' }) : h('b', {}, 'PDF'), extra || null);
+}
+function slipImport() {
+  const files = [];
+  const input = h('input', { type: 'file', accept: 'image/*,application/pdf,.pdf', multiple: true, style: 'display:none', onchange: e => { add(e.target.files); e.target.value = ''; } });
+  const grid = h('div', { class: 'imgrid' }), count = h('span', {});
+  const foot = footer('ให้เจ๊จดเลย', () => slipImportRun(files));
+  function add(list) {
+    for (const f of Array.from(list || [])) {
+      if (files.length >= IMP_MAX) { toast('ทีละไม่เกิน ' + IMP_MAX + ' ใบน้า ที่เหลือค่อยเลือกรอบหน้า'); break; }
+      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      if (!pdf && !/^image\//.test(f.type)) continue;
+      if (f.size > 10 * 1048576) { toast('ไฟล์ใหญ่เกิน 10MB ข้ามไปน้า'); continue; }
+      if (files.some(x => x.f.name === f.name && x.f.size === f.size && x.f.lastModified === f.lastModified)) continue;
+      files.push({ f, pdf, url: pdf ? '' : URL.createObjectURL(f) });
+    }
+    paint();
+  }
+  function paint() {
+    grid.replaceChildren(...files.map((x, i) => h('button', { type: 'button', class: 'imcell', 'aria-label': 'เอาใบที่ ' + (i + 1) + ' ออก',
+      onclick: () => { files.splice(i, 1); paint(); } }, impThumb(x, h('i', {}, '✕')))));
+    count.textContent = files.length ? 'เลือกแล้ว ' + files.length + ' ใบ' : 'ยังไม่ได้เลือก';
+    foot.set(files.length ? 'ใช้เวลาประมาณ ' + impEta(files.length) : 'เลือกได้สูงสุด ' + IMP_MAX + ' ใบต่อครั้ง', '', files.length > 0, files.length ? 'ให้เจ๊จดเลย (' + files.length + ' ใบ)' : 'ให้เจ๊จดเลย');
+  }
+  setApp(header('รายจ่ายของฉัน', 'นำเข้าสลิปจากอัลบั้ม', 'เลือกทีละหลายใบ เจ๊จดให้ทีเดียวจบ', D.sticker.smile),
+    h('div', { class: 'body' },
+      backBtn('← กลับไปรายการ', impToMonth), input,
+      h('button', { type: 'button', class: 'impick', onclick: () => input.click() },
+        h('b', {}, '+ เลือกสลิปจากอัลบั้ม'), h('span', { class: 'hint' }, 'รูป หรือ PDF (เช่น K BIZ) สูงสุด ' + IMP_MAX + ' ใบต่อครั้ง')),
+      h('div', { class: 'lbl' }, count, h('small', {}, 'แตะรูปเพื่อเอาออก')), grid,
+      h('div', { class: 'box', style: 'font-size:13px;line-height:1.55' },
+        h('span', {}, '✅ ใบที่', h('b', {}, 'เคยจดแล้ว'), ' เจ๊ดูจากเลขที่รายการแล้วข้ามให้เอง เลือกเกินมาไม่ต้องกลัวจดซ้ำ'),
+        h('span', {}, '📝 มี', h('b', {}, 'บันทึกช่วยจำ'), 'ในสลิป เจ๊ใช้เป็นชื่อรายการให้')),
+      h('div', { class: 'imwarn' }, h('b', {}, '⏳ กดจดแล้ว อย่าเพิ่งปิดหน้านี้นะคะ'), h('span', {}, 'เจ๊ต้องอ่านทีละใบ ใช้เวลาสักครู่ รอจนขึ้น "จดเสร็จแล้ว" ค่อยปิด'))),
+    foot);
+  paint();
+}
+function impEta(n) { const s = Math.max(5, Math.ceil(n / IMP_PAR) * 6); return s < 60 ? s + ' วินาที' : Math.ceil(s / 60) + ' นาที'; }
+
+/** ย่อรูปในเครื่องก่อนส่ง (ส่งเร็วขึ้น เจ๊อ่านไวขึ้น) — PDF ส่งทั้งไฟล์ */
+async function impPayload(x) {
+  const toB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+  if (x.pdf) return { mime: 'application/pdf', data: await toB64(x.f) };
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = x.url; });
+    const k = Math.min(1, 1200 / img.naturalWidth, 2600 / img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+  } catch (e) { return { mime: x.f.type || 'image/jpeg', data: await toB64(x.f) }; }
+}
+
+async function slipImportRun(files) {
+  if (!files.length) return;
+  const jobs = files.map((x, i) => ({ x, n: i + 1, st: 'wait', r: null }));
+  let wake = null;
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) { /* เครื่องไม่รองรับ */ }
+  window.onbeforeunload = () => 'เจ๊ยังอ่านไม่เสร็จน้า';
+  const bar = h('i', {}), top = h('span', {}), left = h('span', {}), list = h('div', { class: 'imlist' });
+  const t0 = Date.now();
+  function paint() {
+    const done = jobs.filter(j => j.st === 'done').length;
+    bar.style.width = Math.round(done * 100 / jobs.length) + '%';
+    top.textContent = 'อ่านแล้ว ' + done + ' / ' + jobs.length + ' ใบ';
+    const per = done ? (Date.now() - t0) / done : 6000 / IMP_PAR, rest = Math.ceil(per * (jobs.length - done) / 1000);
+    left.textContent = done < jobs.length ? 'เหลืออีก ~' + (rest < 60 ? rest + ' วิ' : Math.ceil(rest / 60) + ' นาที') : '';
+    list.replaceChildren(...jobs.map(j => {
+      const r = j.r || {};
+      const name = r.k === 'saved' || r.k === 'dup' || r.k === 'exp' ? r.t : 'ใบที่ ' + j.n;
+      const st = j.st === 'wait' ? h('span', { class: 'imst wait' }, 'รอคิว')
+        : j.st === 'run' ? h('span', { class: 'imst' }, h('span', { class: 'spin' }), ' กำลังอ่าน')
+        : r.k === 'saved' ? h('span', { class: 'imst ok' }, '✓ จดแล้ว')
+        : r.k === 'exp' ? h('span', { class: 'imst ok' }, '✓ จ่ายรายจ่ายประจำ')
+        : r.k === 'dup' ? h('span', { class: 'imst dup' }, '↷ เคยจดแล้ว')
+        : h('span', { class: 'imst bad' }, '✕ อ่านไม่ออก');
+      return h('div', { class: 'imrow' }, impThumb(j.x),
+        h('span', { class: 'tx' }, h('b', {}, name), h('span', { class: 'hint' }, r.c && r.k !== 'exp' ? r.c + ' · ' + shortDate(r.d) : r.d ? shortDate(r.d) : '')),
+        h('span', { class: 'rt' }, r.s ? h('b', {}, baht(r.s / 100)) : null, st));
+    }));
+  }
+  setApp(h('div', { class: 'imstick' }, h('b', {}, '⚠️ อย่าเพิ่งปิดหน้านี้นะคะ'), h('span', {}, 'เจ๊กำลังอ่านสลิปอยู่ ปิดตอนนี้ ใบที่ยังไม่อ่านจะไม่ถูกจด')),
+    header('รายจ่ายของฉัน', 'เจ๊กำลังจดอยู่น้า', 'อ่านพร้อมกันทีละ ' + IMP_PAR + ' ใบ รอแป๊บเดียว', D.sticker.smile),
+    h('div', { class: 'body' },
+      h('div', { class: 'box' }, h('div', { class: 'r' }, h('b', { style: 'font-size:15px' }, top), h('b', { style: 'color:var(--red);font-size:13px' }, left)),
+        h('div', { class: 'imbar' }, bar)),
+      list));
+  paint();
+  await READY_P;
+  let next = 0;
+  async function worker() {
+    while (next < jobs.length) {
+      const j = jobs[next++];
+      j.st = 'run'; paint();
+      for (let tryN = 0; tryN < 2 && !j.r; tryN++) {
+        try {
+          const p = await impPayload(j.x);
+          const r = await api({ action: 'expspimport', mime: p.mime, data: p.data });
+          if (r.ok) j.r = r.item || { k: 'bad' };
+          else if (tryN) j.r = { k: 'bad', err: r.error };
+        } catch (e) { if (tryN) j.r = { k: 'bad', err: 'เน็ตหลุด' }; }
+      }
+      j.st = 'done'; paint();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(IMP_PAR, jobs.length) }, worker));
+  window.onbeforeunload = null;
+  try { if (wake) await wake.release(); } catch (e) { /* ไม่เป็นไร */ }
+  slipImportDone(jobs);
+}
+
+function slipImportDone(jobs) {
+  const fresh = jobs.filter(j => j.r.k === 'saved' || j.r.k === 'exp'), dup = jobs.filter(j => j.r.k === 'dup'), bad = jobs.filter(j => !/^(saved|exp|dup)$/.test(j.r.k));
+  const total = fresh.reduce((s, j) => s + (+j.r.s || 0), 0) / 100;
+  const cats = (D.spCats || []).slice();
+  function row(j) {
+    const r = j.r;
+    const amt = h('b', { style: 'white-space:nowrap' }, baht(r.s / 100));
+    if (r.k === 'exp') return h('div', { class: 'imrow' }, h('span', { class: 'tx' }, h('b', {}, r.t), h('span', { class: 'hint' }, 'จ่ายรายจ่ายประจำ "' + r.x + '" แล้ว')), amt);
+    const pick = h('div', { class: 'wrap', style: 'display:none;width:100%' });
+    const chip = h('button', { type: 'button', class: 'imchip' }, r.c + ' ▾');
+    chip.onclick = () => {
+      if (pick.style.display === '') { pick.style.display = 'none'; return; }
+      pick.replaceChildren(...cats.map(c => h('button', { type: 'button', class: 'opt' + (c === r.c ? ' on' : ''), onclick: async () => {
+        if (c === r.c) { pick.style.display = 'none'; return; }
+        chip.disabled = true; chip.textContent = 'กำลังเปลี่ยน…';
+        try {
+          await spCall({ action: 'expspsave', data: { id: r.id, title: r.t, amount: String(r.s / 100), date: r.d, category: c } });
+          r.c = c; toast('ย้าย "' + r.t + '" ไปหมวด ' + c + ' แล้ว เจ๊จำไว้ครั้งหน้า');
+        } catch (e) { toast(e.message || 'เปลี่ยนไม่สำเร็จ'); }
+        chip.disabled = false; chip.textContent = r.c + ' ▾'; pick.style.display = 'none';
+      } }, c)));
+      pick.style.display = '';
+    };
+    return h('div', { class: 'imrow', style: 'flex-wrap:wrap' }, h('span', { class: 'tx' }, h('b', {}, r.t), h('span', { class: 'hint' }, shortDate(r.d))), chip, amt, pick);
+  }
+  const showMonth = impToMonth;
+  setApp(h('div', { class: 'body', style: 'padding-top:20px' },
+      h('div', { class: 'imhero' }, h('img', { src: D.sticker.happy, alt: '' }), h('b', {}, fresh.length ? 'จดเสร็จแล้วน้า!' : 'เจ๊อ่านครบแล้วน้า'), h('span', { class: 'hint' }, 'ปิดหน้านี้ได้แล้วค่ะ')),
+      h('div', { class: 'imstats' },
+        h('div', {}, h('b', { style: 'color:var(--green)' }, fresh.length), h('span', {}, 'จดใหม่')),
+        h('div', {}, h('b', { style: 'color:#B07A00' }, dup.length), h('span', {}, 'เคยจดแล้ว')),
+        h('div', {}, h('b', { style: 'color:var(--red)' }, bad.length), h('span', {}, 'อ่านไม่ออก'))),
+      fresh.length ? h('div', { class: 'box' }, h('div', { class: 'r' }, h('span', {}, 'รวมที่จดรอบนี้'), h('b', { style: 'font-size:18px;color:var(--red)' }, baht(total)))) : null,
+      fresh.length ? h('div', { class: 'lbl' }, 'รายการใหม่', h('small', {}, 'แตะหมวดเพื่อเปลี่ยน')) : null,
+      fresh.length ? h('div', { class: 'imlist' }, ...fresh.map(row)) : null,
+      ...bad.map(j => h('div', { class: 'imbad' }, impThumb(j.x), h('span', { style: 'flex:1' }, 'ใบที่ ' + j.n + ' เจ๊อ่านไม่ออก'),
+        h('button', { type: 'button', class: 'ghost', style: 'width:auto;height:36px;padding:0 12px;font-size:13px', onclick: () => spendEdit(null) }, 'กรอกเอง ›')))),
+    h('div', { class: 'foot', style: 'flex-direction:row' },
+      h('button', { class: 'ghost', style: 'flex:1;height:48px', onclick: closeApp }, 'ปิด'),
+      h('button', { class: 'cta', style: 'flex:1.6;height:48px;font-size:15px', onclick: showMonth }, 'ดูรายจ่ายเดือนนี้')));
+}
+
+async function impToMonth() { try { await spCall({ action: 'expspinit', ym: String(D.today).slice(0, 7) }); } catch (e) { /* ใช้ข้อมูลเดิม */ } spendList(); }
+
 /* ---------- เริ่ม ---------- */
 /** อ่านค่าจากลิงก์: ครั้งแรก LINE ห่อไว้ใน liff.state ครั้งที่สองอยู่ตรงๆ */
 function readParams() {
@@ -786,7 +981,7 @@ function loadCache() {
 }
 function saveCache(d) { try { localStorage.setItem(cacheKey(), JSON.stringify({ at: Date.now(), d })); } catch (e) { /* เครื่องไม่ให้เก็บ */ } }
 function validQ() {
-  if (Q.f === 'expense') return /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) && /^(|spend|spends|budget)$/.test(Q.v) && /^([0-9a-f]{10})?$/.test(Q.d) && /^([0-9a-f]{8})?$/.test(Q.i);
+  if (Q.f === 'expense') return /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) && /^(|spend|spends|budget|import)$/.test(Q.v) && /^([0-9a-f]{10})?$/.test(Q.d) && /^([0-9a-f]{8})?$/.test(Q.i);
   return /^(split|items|regular|shared)$/.test(Q.f) && /^C[0-9a-f]{32}$/.test(Q.g) && /^[0-9a-f]{24}$/.test(Q.s) && /^[A-Za-z0-9_-]{10,120}$/.test(Q.a) &&
     (!Q.e || /^[A-Za-z0-9-]{4,40}$/.test(Q.e)) && (!Q.r || /^[A-Za-z0-9-]{4,40}$/.test(Q.r));
 }
