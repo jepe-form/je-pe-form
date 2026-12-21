@@ -479,7 +479,7 @@ function spendList() {
     ...byDate[d].map(x => {
       const cb = h('span', { class: 'cb', style: 'display:none' }, '✓');
       const el = h('button', { type: 'button', class: 'item', style: 'flex-direction:row;align-items:center;background:#fff;text-align:left;width:100%', onclick: () => SEL ? pick(x) : spendEdit(x) },
-        cb, h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, x.title), h('span', { class: 'hint' }, x.category + (x.by ? ' · ' + x.by + 'จ่าย' : x.slip ? ' · จากสลิป' : ''))),
+        cb, h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, x.title), h('span', { class: 'hint' }, x.category + (x.by ? ' · ' + x.by + 'จ่าย' : x.slip ? ' · จากสลิป' : '') + (x.payee ? ' · → ' + x.payee : ''))),
         h('b', {}, baht(num(x.amount))), h('span', { class: 'arr', style: 'color:var(--gray)' }, '›'));
       rowEl[x.id] = { el, cb };
       return el;
