@@ -117,6 +117,14 @@ input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
 .imbad .imth{width:30px;flex-shrink:0}
 .imhero{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .imhero img{width:96px;height:96px;object-fit:contain}.imhero b{font-size:19px}
+.selbtn{border:1.5px solid var(--red);background:#fff;color:var(--red);border-radius:16px;font-size:13px;font-weight:600;padding:4px 12px;white-space:nowrap}
+.selbtn.on{background:var(--red);color:#fff}
+.cb{width:22px;height:22px;border-radius:6px;border:2px solid #D7C2B8;background:#fff;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:700}
+.item.sel .cb{background:var(--red);border-color:var(--red)}.item.sel{background:#FFF1EE!important;border-color:#F3C9C2}
+.selfoot{flex-direction:row!important;gap:8px}.selfoot button{height:48px;font-size:14.5px}
+.sheetdim{position:fixed;inset:0;background:rgba(40,20,15,.42);z-index:50;display:flex;align-items:flex-end}
+.sheet{background:var(--cream,#FFF6EE);width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-height:80vh;overflow:auto}
+.sheet .t{font-size:16px;font-weight:700}
 </style>
 </head>
 <body>
@@ -461,24 +469,103 @@ function spendList() {
     return h('div', {}, h('div', { class: 'r' }, h('span', {}, b.cat), h('b', { style: lim && u > lim ? 'color:var(--red)' : '' }, baht(u) + (lim ? ' / ' + baht(lim) : ''))),
       lim ? h('div', { style: 'height:6px;border-radius:3px;background:#EEE;margin-top:4px;overflow:hidden' }, h('div', { style: 'height:6px;width:' + pct + '%;background:' + col })) : null);
   })) : h('div', { class: 'box' }, h('span', { class: 'hint' }, 'เดือนนี้ยังไม่ได้จด พิมพ์ในแชทเจ๊ว่า "ข้าว 60" หรือส่งรูปสลิปมาได้เลย'));
+  const rowEl = {}, byId = {};
+  list.forEach(x => { byId[x.id] = x; });
+  let SEL = null;
   const byDate = {};
   list.forEach(x => { (byDate[x.date] = byDate[x.date] || []).push(x); });
   const groups = Object.keys(byDate).sort().reverse().map(d => h('div', { class: 'field', style: 'gap:6px' },
     h('div', { class: 'lbl' }, h('span', {}, shortDate(d)), h('small', {}, baht(byDate[d].reduce((s, x) => s + num(x.amount), 0)))),
-    ...byDate[d].map(x => h('button', { type: 'button', class: 'item', style: 'flex-direction:row;align-items:center;background:#fff;text-align:left;width:100%', onclick: () => spendEdit(x) },
-      h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, x.title), h('span', { class: 'hint' }, x.category + (x.by ? ' · ' + x.by + 'จ่าย' : x.slip ? ' · จากสลิป' : ''))),
-      h('b', {}, baht(num(x.amount))), h('span', { style: 'color:var(--gray)' }, '›')))));
+    ...byDate[d].map(x => {
+      const cb = h('span', { class: 'cb', style: 'display:none' }, '✓');
+      const el = h('button', { type: 'button', class: 'item', style: 'flex-direction:row;align-items:center;background:#fff;text-align:left;width:100%', onclick: () => SEL ? pick(x) : spendEdit(x) },
+        cb, h('span', { style: 'flex:1;min-width:0;display:flex;flex-direction:column' }, h('b', { style: 'font-size:14px' }, x.title), h('span', { class: 'hint' }, x.category + (x.by ? ' · ' + x.by + 'จ่าย' : x.slip ? ' · จากสลิป' : ''))),
+        h('b', {}, baht(num(x.amount))), h('span', { class: 'arr', style: 'color:var(--gray)' }, '›'));
+      rowEl[x.id] = { el, cb };
+      return el;
+    })));
+  /* เลือกหลายรายการ → เปลี่ยนหมวด / ลบ ทีเดียว */
+  const selInfo = h('span', {}), selAll = h('button', { type: 'button', class: 'selbtn', style: 'display:none' }, 'เลือกทั้งหมด');
+  const selBtn = h('button', { type: 'button', class: 'selbtn' }, '☑ เลือกหลายรายการ');
+  const listLbl = h('span', {}, 'รายการที่จด (' + list.length + ')');
   const foot = footer('+ จดรายจ่าย', () => spendEdit(null));
   foot.set('รวม' + (P.m === 'this' ? 'เดือนนี้' : 'เดือนก่อน'), baht(total), true);
+  const catB = h('button', { type: 'button', class: 'cta', style: 'flex:1.4', onclick: () => SEL.size && bulkCat() }), delB = h('button', { type: 'button', class: 'ghost', style: 'flex:1', onclick: () => SEL.size && bulkDel() });
+  const selFoot = h('div', { class: 'foot selfoot', style: 'display:none' }, catB, delB);
+  function selPaint() {
+    const on = !!SEL;
+    Object.keys(rowEl).forEach(id => { const r = rowEl[id]; r.cb.style.display = on ? '' : 'none'; r.el.querySelector('.arr').style.display = on ? 'none' : ''; r.el.classList.toggle('sel', on && SEL.has(id)); });
+    selBtn.textContent = on ? 'เสร็จ' : '☑ เลือกหลายรายการ'; selBtn.classList.toggle('on', on); selAll.style.display = on ? '' : 'none';
+    const n = on ? SEL.size : 0, sum = on ? [...SEL].reduce((s, id) => s + num((byId[id] || {}).amount), 0) : 0;
+    listLbl.textContent = on ? 'เลือกแล้ว ' + n + ' รายการ' + (n ? ' · ' + baht(sum) : '') : 'รายการที่จด (' + list.length + ')';
+    selInfo.textContent = on ? 'แตะรายการเพื่อติ๊ก' : '';
+    selAll.textContent = on && n === list.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
+    catB.textContent = '🏷️ เปลี่ยนหมวด' + (n ? ' (' + n + ')' : ''); delB.textContent = '🗑 ลบ' + (n ? ' (' + n + ')' : '');
+    catB.disabled = delB.disabled = !n;
+    foot.style.display = on ? 'none' : ''; selFoot.style.display = on ? '' : 'none';
+  }
+  function pick(x) { SEL.has(x.id) ? SEL.delete(x.id) : SEL.add(x.id); selPaint(); }
+  selBtn.onclick = () => { SEL = SEL ? null : new Set(); selPaint(); };
+  selAll.onclick = () => { if (SEL.size === list.length) SEL.clear(); else list.forEach(x => SEL.add(x.id)); selPaint(); };
+  function sheet(...kids) {
+    const dim = h('div', { class: 'sheetdim' }), box = h('div', { class: 'sheet' }, ...kids);
+    dim.onclick = e => { if (e.target === dim && !dim.busy) dim.remove(); };
+    dim.appendChild(box); document.body.appendChild(dim); return dim;
+  }
+  async function bulkRun(items, body, btn, verb) {
+    let i = 0, ok = 0, bad = 0;
+    const tick = () => { btn.textContent = 'กำลัง' + verb + ' ' + (ok + bad) + '/' + items.length + '…'; };
+    tick();
+    async function w() { while (i < items.length) { const x = items[i++]; try { const r = await api(body(x)); r.ok ? ok++ : bad++; } catch (e) { bad++; } tick(); } }
+    await Promise.all(Array.from({ length: Math.min(4, items.length) }, w));
+    try { await spCall({ action: 'expspinit', ym: D.ym }); } catch (e) { /* ใช้ข้อมูลเดิม */ }
+    return { ok, bad };
+  }
+  function bulkCat() {
+    const items = [...SEL].map(id => byId[id]).filter(Boolean);
+    let cat = '';
+    const go = h('button', { type: 'button', class: 'cta', disabled: true }, 'เลือกหมวดก่อนน้า');
+    const chips = h('div', { class: 'wrap' }, ...(D.spCats || []).map(c => h('button', { type: 'button', class: 'opt', onclick: e => {
+      cat = c; chips.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o === e.currentTarget)); go.disabled = false; go.textContent = 'ย้ายไป "' + c + '"';
+    } }, c)));
+    const dim = sheet(h('div', { class: 't' }, 'ย้าย ' + items.length + ' รายการไปหมวด…'), h('div', { class: 'hint' }, 'เจ๊จะจำไว้ ครั้งหน้าร้านเดิมเข้าหมวดนี้เลย'), chips, go,
+      h('button', { type: 'button', class: 'ghost', onclick: () => dim.remove() }, 'ยกเลิก'));
+    go.onclick = async () => {
+      if (!cat) return;
+      dim.busy = true; go.disabled = true; chips.style.pointerEvents = 'none';
+      const todo = items.filter(x => x.category !== cat);
+      const r = todo.length ? await bulkRun(todo, x => ({ action: 'expspsave', data: { id: x.id, title: x.title, amount: String(x.amount), date: x.date, category: cat } }), go, 'ย้าย') : { ok: 0, bad: 0 };
+      dim.remove();
+      toast(r.bad ? 'ย้ายได้ ' + r.ok + ' รายการ ไม่สำเร็จ ' + r.bad + ' รายการ ลองใหม่อีกทีน้า' : 'ย้าย ' + items.length + ' รายการไปหมวด ' + cat + ' แล้วน้า');
+      spendList();
+    };
+  }
+  function bulkDel() {
+    const items = [...SEL].map(id => byId[id]).filter(Boolean), sum = items.reduce((s, x) => s + num(x.amount), 0);
+    const go = h('button', { type: 'button', class: 'cta' }, 'ลบ ' + items.length + ' รายการ');
+    const dim = sheet(h('div', { class: 't' }, 'ลบ ' + items.length + ' รายการนี้?'), h('div', { class: 'hint' }, 'ลบแล้วยอด' + (P.m === 'this' ? 'เดือนนี้' : 'เดือนก่อน') + 'จะลดลง ' + baht(sum)),
+      h('div', { class: 'box', style: 'font-size:13px;line-height:1.7;max-height:30vh;overflow:auto' }, ...items.map(x => h('div', {}, '• ' + x.title + ' ' + baht(num(x.amount))))),
+      go, h('button', { type: 'button', class: 'ghost', onclick: () => dim.remove() }, 'ยกเลิก'));
+    go.onclick = async () => {
+      dim.busy = true; go.disabled = true;
+      const r = await bulkRun(items, x => ({ action: 'expspdel', id: x.id }), go, 'ลบ');
+      dim.remove();
+      toast(r.bad ? 'ลบได้ ' + r.ok + ' รายการ ไม่สำเร็จ ' + r.bad + ' รายการ' : 'ลบ ' + r.ok + ' รายการแล้วน้า');
+      spendList();
+    };
+  }
+  if (spendList.pre) { SEL = new Set(spendList.pre.filter(id => byId[id])); spendList.pre = null; }
   setApp(header(FAM() ? 'บัญชีบ้าน' : 'ใช้จ่ายของฉัน', ymLabel(D.ym), 'แยกตามหมวด รวมรายจ่ายประจำที่จ่ายแล้ว', D.sticker.points),
     h('div', { class: 'body' }, pill,
       h('button', { type: 'button', class: 'impbtn', onclick: slipImport }, FAM() ? '📥 อัปโหลดหลายใบ (สลิปของบ้าน)' : '📥 นำเข้าสลิปจากอัลบั้ม (ทีละหลายใบ)'),
       h('div', { class: 'field', style: 'gap:8px' }, h('div', { class: 'lbl' }, h('span', {}, 'แยกตามหมวด'),
         h('button', { type: 'button', style: 'border:0;background:none;font-size:13px;font-weight:600;color:var(--red);padding:6px 0', onclick: budgetEdit }, 'หมวดและงบ ›')), catBox,
         D.fixed ? h('div', { class: 'hint' }, 'รวมรายจ่ายประจำที่กดจ่ายแล้ว ' + D.fixed + ' รายการ') : null),
-      h('div', { class: 'field', style: 'gap:12px' }, h('div', { class: 'lbl' }, 'รายการที่จด (' + list.length + ')'),
+      h('div', { class: 'field', style: 'gap:12px' }, h('div', { class: 'lbl', style: 'align-items:center' }, listLbl, list.length > 1 ? selBtn : null),
+        list.length > 1 ? h('div', { class: 'lbl', style: 'align-items:center;font-weight:400;margin-top:-6px' }, h('small', {}, selInfo), selAll) : null,
         groups.length ? groups : h('span', { class: 'hint' }, 'ยังไม่มีรายการ'))),
-    foot);
+    foot, selFoot);
+  selPaint();
 }
 
 function budgetEdit() {
@@ -960,7 +1047,8 @@ function slipImportDone(jobs) {
         h('div', {}, h('b', { style: 'color:#B07A00' }, dup.length), h('span', {}, 'เคยจดแล้ว')),
         h('div', {}, h('b', { style: 'color:var(--red)' }, bad.length), h('span', {}, 'อ่านไม่ออก'))),
       fresh.length ? h('div', { class: 'box' }, h('div', { class: 'r' }, h('span', {}, 'รวมที่จดรอบนี้'), h('b', { style: 'font-size:18px;color:var(--red)' }, baht(total)))) : null,
-      fresh.length ? h('div', { class: 'lbl' }, 'รายการใหม่', h('small', {}, 'แตะหมวดเพื่อเปลี่ยน')) : null,
+      fresh.length ? h('div', { class: 'lbl', style: 'align-items:center' }, h('span', {}, 'รายการใหม่ ', h('small', {}, 'แตะหมวดเพื่อเปลี่ยน')),
+        fresh.length > 1 ? h('button', { type: 'button', class: 'selbtn', onclick: () => { spendList.pre = fresh.map(j => j.r.id).filter(Boolean); impToMonth(); } }, '☑ แก้หลายรายการ') : null) : null,
       fresh.length ? h('div', { class: 'imlist' }, ...fresh.map(row)) : null,
       ...bad.map(j => h('div', { class: 'imbad' }, impThumb(j.x), h('span', { style: 'flex:1' }, 'ใบที่ ' + j.n + ' เจ๊อ่านไม่ออก'),
         h('button', { type: 'button', class: 'ghost', style: 'width:auto;height:36px;padding:0 12px;font-size:13px', onclick: () => spendEdit(null) }, 'กรอกเอง ›')))),
